@@ -1,0 +1,259 @@
+================================================================================
+  MI TIENDA FLT - DEPENDENCIAS Y GUÍA TÉCNICA
+================================================================================
+
+================================================================================
+  1. DEPENDENCIAS DEL PROYECTO
+================================================================================
+
+DEPENDENCIAS DE PRODUCCIÓN (dependencies):
+-------------------------------------------
+  - react@19.2.6          → Biblioteca principal para construir la interfaz de usuario
+  - react-dom@19.2.6      → Renderizado de React en el DOM del navegador
+  - clsx@2.1.1             → Utilidad para construir strings de clases CSS condicionales
+  - tailwind-merge@3.4.0   → Merge inteligente de clases Tailwind CSS para evitar conflictos
+  - jspdf@2.x              → Generador de documentos PDF en el navegador (client-side)
+  - jspdf-autotable@3.x    → Plugin de jsPDF para generar tablas profesionales en PDF
+
+DEPENDENCIAS DE DESARROLLO (devDependencies):
+----------------------------------------------
+  - vite@7.3.2                    → Bundler y servidor de desarrollo ultrarrápido
+  - @vitejs/plugin-react@5.1.1    → Plugin de Vite para soporte de React (JSX, Fast Refresh)
+  - tailwindcss@4.1.17            → Framework CSS utility-first
+  - @tailwindcss/vite@4.1.17      → Plugin de Tailwind CSS para integración con Vite
+  - typescript@5.9.3              → Superset tipado de JavaScript
+  - @types/react@19.2.7           → Definiciones de tipos TypeScript para React
+  - @types/react-dom@19.2.3       → Definiciones de tipos TypeScript para React DOM
+  - @types/node@22.19.17          → Definiciones de tipos TypeScript para Node.js
+  - vite-plugin-singlefile@2.3.0  → Plugin para generar un solo archivo HTML embebido
+
+INSTALACIÓN:
+------------
+  Con pnpm:
+    pnpm install
+
+  Con npm:
+    npm install
+
+  Con yarn:
+    yarn install
+
+SCRIPTS DISPONIBLES:
+--------------------
+  pnpm dev       → Inicia el servidor de desarrollo en http://localhost:5173
+  pnpm build     → Genera la build de producción en la carpeta /dist
+  pnpm preview   → Sirve la build de producción localmente para previsualización
+
+
+================================================================================
+  2. ESTRUCTURA DEL PROYECTO
+================================================================================
+
+  ejemplo-ts-2-nextjs/
+  ├── index.html                    → HTML principal (punto de entrada)
+  ├── package.json                  → Configuración del proyecto y dependencias
+  ├── vite.config.ts                → Configuración de Vite (bundler)
+  ├── tsconfig.json                 → Configuración de TypeScript
+  ├── DEPENDENCIAS_Y_GUIA.txt      → Este archivo (documentación)
+  └── src/
+      ├── main.tsx                  → Punto de entrada de React (monta <App />)
+      ├── App.tsx                   → Componente raíz de la aplicación
+      ├── index.css                 → Estilos globales y animaciones CSS
+      ├── types/
+      │   └── index.ts              → Definiciones de tipos TypeScript
+      ├── data/
+      │   └── products.ts           → Catálogo de productos (mock data)
+      ├── context/
+      │   └── CartContext.tsx        → Estado global del carrito (Context + Reducer)
+      ├── components/
+      │   ├── Header.tsx            → Barra de navegación con botón de carrito
+      │   ├── HeroBanner.tsx        → Banner principal con animaciones
+      │   ├── SearchBar.tsx         → Buscador de productos
+      │   ├── CategoryFilter.tsx    → Filtro por categorías (botones)
+      │   ├── ProductCard.tsx       → Tarjeta individual de producto
+      │   ├── Modal.tsx             → Componente modal reutilizable (base)
+      │   ├── CartModal.tsx         → Modal del carrito de compras
+      │   ├── CheckoutModal.tsx     → Modal del checkout (formulario + pago)
+      │   └── Footer.tsx            → Pie de página con información legal
+      └── utils/
+          ├── cn.ts                 → Utilidad para combinar clases CSS
+          └── generatePDF.ts        → Generador de recibo PDF con jsPDF
+
+
+================================================================================
+  3. GUÍA TÉCNICA - CÓMO FUNCIONA LA APLICACIÓN
+================================================================================
+
+ARQUITECTURA GENERAL:
+---------------------
+La aplicación es una SPA (Single Page Application) construida con React + TypeScript
+sobre Vite como bundler. Utiliza Tailwind CSS v4 para los estilos y un sistema de
+estado global basado en Context API + useReducer para el manejo del carrito.
+
+FLUJO DE LA APLICACIÓN:
+------------------------
+  1. El usuario llega a la página y ve el Hero Banner + catálogo de productos
+  2. Puede buscar productos por nombre/descripción o filtrar por categoría
+  3. Al hacer clic en "Agregar al carrito", el producto se añade al estado global
+  4. El botón del carrito en el header muestra un badge con la cantidad de items
+  5. Al hacer clic en el carrito, se abre un modal con el detalle de la compra
+  6. Desde el carrito puede modificar cantidades, eliminar productos o vaciarlo
+  7. Al presionar "Proceder al checkout", se abre otro modal con el formulario
+  8. El usuario llena sus datos personales y dirección de envío
+  9. Al confirmar la compra, se genera un PDF profesional con el recibo
+  10. El PDF se abre automáticamente en una nueva pestaña del navegador
+
+MANEJO DE ESTADO (CartContext.tsx):
+------------------------------------
+  - Usa createContext + useReducer para el estado global
+  - El reducer maneja las siguientes acciones:
+    • ADD_TO_CART     → Agrega un producto (reduce stock del catálogo)
+    • REMOVE_FROM_CART → Elimina un producto (restaura stock)
+    • UPDATE_QUANTITY  → Cambia la cantidad (ajusta stock proporcionalmente)
+    • CLEAR_CART       → Vacía el carrito (restaura todo el stock)
+    • LOAD_CART        → Carga el carrito desde localStorage
+
+  - El estado incluye tanto los items del carrito como los productos con su stock
+  - Esto permite que al agregar/quitar items del carrito, el stock visible
+    en el catálogo se actualice en tiempo real
+
+  - Cálculos dinámicos:
+    • cartSubtotal → Suma de (precio × cantidad) de todos los items
+    • cartTax      → Suma de (subtotal × taxRate) de cada producto
+    • cartTotal    → cartSubtotal + cartTax
+    • cartItemCount → Suma total de cantidades
+
+PERSISTENCIA EN LOCALSTORAGE:
+------------------------------
+  - Cada vez que cambia el estado del carrito, se serializa y guarda en localStorage
+  - Se guardan tanto los items del carrito como los productos con su stock actualizado
+  - Al recargar la página, se recupera el estado desde localStorage
+  - La función loadInitialState() se ejecuta de forma lazy en el useReducer
+  - Keys utilizadas: 'cart_items' y 'cart_products'
+
+SISTEMA DE STOCK:
+------------------
+  - Cada producto tiene originalStock (stock inicial) y currentStock (stock actual)
+  - Al agregar al carrito: currentStock se reduce en 1
+  - Al quitar del carrito: currentStock se restaura
+  - Indicadores visuales:
+    • "Pocas unidades" → Se muestra cuando:
+      - currentStock <= 25% del originalStock, O
+      - currentStock <= 2 (para productos de poco stock original)
+    • "Agotado" → Se muestra cuando currentStock es 0
+    • El botón "Agregar" se desactiva cuando no hay stock
+
+SISTEMA DE MODALES (Modal.tsx):
+--------------------------------
+  - Modal base reutilizable con las siguientes características:
+    • Cierre con clic en backdrop, tecla Escape, o botón X
+    • Previene scroll del body cuando está abierto
+    • Animaciones: slideUp en móvil, scaleIn en desktop
+    • Responsive: en móvil sube desde abajo, en desktop aparece centrado
+    • Tres tamaños: md, lg, xl
+  - CartModal y CheckoutModal usan el Modal base
+  - El estado de apertura/cierre se maneja desde el CartContext global
+
+CARRITO (CartModal.tsx):
+-------------------------
+  - Lista de productos con imagen, nombre, precio unitario, IVA e importe
+  - Controles de cantidad: botones +/- con límite máximo según stock
+  - Botón de eliminar individual
+  - Resumen: Subtotal + IVA + Total
+  - Acciones: Vaciar carrito / Proceder al checkout
+  - La cantidad máxima permitida = stock disponible + cantidad actual en carrito
+
+CHECKOUT (CheckoutModal.tsx):
+------------------------------
+  - Formulario dividido en 3 secciones:
+    1. Información personal (nombre, teléfono, email)
+    2. Dirección de envío (calle, ciudad, estado, código postal)
+    3. Notas adicionales
+  - Validación de campos obligatorios con mensajes de error inline
+  - Al confirmar:
+    1. Valida el formulario
+    2. Genera el PDF del recibo
+    3. Limpia el carrito
+    4. Muestra animación de éxito
+    5. Cierra el modal automáticamente después de 3 segundos
+
+GENERACIÓN DE PDF (generatePDF.ts):
+-------------------------------------
+  - Usa jsPDF para crear el documento + jspdf-autotable para la tabla
+  - El PDF incluye:
+    • Header con nombre de la tienda y subtítulo
+    • Número de recibo único (basado en timestamp)
+    • Fecha y hora de generación
+    • Datos completos del cliente
+    • Tabla de productos con: nombre, cantidad, precio unitario, IVA, impuesto, total
+    • Resumen de totales: Subtotal, IVA, Total
+    • Aviso legal en el footer
+  - Se abre en una nueva pestaña usando URL.createObjectURL()
+  - No usa emojis/iconos en el PDF para evitar problemas de codificación
+  - Diseño profesional con colores de marca (azul/índigo)
+
+FILTRADO Y BÚSQUEDA:
+----------------------
+  - SearchBar: Input con icono de búsqueda y botón X para limpiar
+  - CategoryFilter: Botones con iconos emoji por categoría
+  - El botón "Todos" funciona como "limpiar filtro de categoría"
+  - La búsqueda filtra por nombre y descripción del producto (case insensitive)
+  - Los filtros se aplican con useMemo para optimizar re-renders
+
+RESPONSIVE DESIGN:
+-------------------
+  - Mobile-first con breakpoints de Tailwind: sm (640px), lg (1024px), xl (1280px)
+  - Grid de productos: 1 col (móvil), 2 cols (sm), 3 cols (lg), 4 cols (xl)
+  - Modales: fullscreen desde abajo en móvil, centrados en desktop
+  - Header: logo + carrito, texto de "Carrito" oculto en móvil
+  - Footer: stack vertical en móvil, horizontal en desktop
+
+ANIMACIONES CSS:
+-----------------
+  - fadeIn: Aparición suave del backdrop del modal
+  - slideUp: Deslizamiento desde abajo del modal en móvil
+  - scaleIn: Escalado suave del modal en desktop
+  - Hover effects en tarjetas: translateY, scale, shadow
+  - Hover effects en botones: scale, shadow con color
+  - Pulse en badge del carrito y en "Pocas unidades"
+  - Transiciones suaves en todos los elementos interactivos
+
+
+================================================================================
+  4. MIGRACIÓN A NEXT.JS
+================================================================================
+
+Para migrar este proyecto a Next.js (App Router), los pasos serían:
+
+  1. Crear nuevo proyecto: npx create-next-app@latest mi-tienda --typescript --tailwind
+  2. Copiar la carpeta src/components/ → app/components/
+  3. Copiar src/context/ → app/context/
+  4. Copiar src/data/ → app/data/
+  5. Copiar src/types/ → app/types/
+  6. Copiar src/utils/ → app/utils/
+  7. El archivo App.tsx se convierte en app/page.tsx
+  8. Agregar "use client" en la parte superior de todos los componentes
+     que usen hooks (useState, useEffect, useReducer, useContext)
+  9. Instalar: pnpm add jspdf jspdf-autotable
+  10. El layout.tsx de Next.js reemplaza al index.html + main.tsx
+
+  Nota: Como la app no usa API routes, SSR ni Server Components avanzados,
+  la migración es directa. Todos los componentes serían Client Components
+  con la directiva "use client".
+
+
+================================================================================
+  5. NOTAS IMPORTANTES
+================================================================================
+
+  - No se utiliza base de datos real. Los productos son datos estáticos (mock)
+  - No hay sistema de autenticación/login
+  - No se realizan cobros reales
+  - El recibo PDF es solo demostrativo
+  - Las imágenes de productos provienen de Pexels (dominio público)
+  - El IVA está configurado al 16% para todos los productos (configurable por producto)
+  - El carrito persiste en localStorage del navegador
+
+================================================================================
+  FIN DEL DOCUMENTO
+================================================================================
